@@ -35,6 +35,31 @@ describe('quantise', () => {
     expect(events).toEqual([{ startTick: 0, durationTicks: 8, pitches: [45, 52, 57] }]);
   });
 
+  it('keeps a slow strum together as one chord even when it crosses a grid line', () => {
+    // Given a strum whose strings sound over 70 ms, crossing the 0.0625 s half-tick boundary
+    const notes = [note(0.0, 1.0, 46), note(0.03, 1.0, 53), note(0.05, 1.0, 58), note(0.07, 1.0, 62)];
+
+    // When quantised at 120 BPM
+    const events = quantise(notes, 120, 0);
+
+    // Then all four strings form one chord on the first tick
+    expect(events).toEqual([{ startTick: 0, durationTicks: 8, pitches: [46, 53, 58, 62] }]);
+  });
+
+  it('does not merge quick separate notes into an endless chord', () => {
+    // Given notes every 50 ms, a fast run rather than one strum
+    const notes = [note(0.0, 0.05, 60), note(0.05, 0.05, 62), note(0.1, 0.05, 64), note(0.15, 0.05, 65)];
+
+    // When quantised at 240 BPM (a sixteenth is 0.0625 s)
+    const events = quantise(notes, 240, 0);
+
+    // Then a group never spans more than the strum window from its first note
+    expect(events.map((e) => [e.startTick, e.pitches])).toEqual([
+      [0, [60, 62]],
+      [2, [64, 65]],
+    ]);
+  });
+
   it('cuts a ringing note short when the next note starts', () => {
     // Given a long note followed by another note one beat later
     const notes = [note(0, 2.0, 60), note(0.5, 0.5, 62)];

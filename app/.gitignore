@@ -26,3 +26,6 @@ dist-ssr
 # Copied in by the alphaTab Vite plugin
 public/font
 public/soundfont
+
+# Personal recordings used for local testing
+private-audio

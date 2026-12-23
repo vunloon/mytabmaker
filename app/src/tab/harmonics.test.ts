@@ -29,6 +29,15 @@ describe('removeOvertones', () => {
     expect(removeOvertones(notes).map((n) => n.pitchMidi)).toEqual([57]);
   });
 
+  it('removes a quiet major-third overtone two octaves up', () => {
+    // Given a loud B♭2 and a quiet D5 (28 semitones up, its fifth harmonic) together
+    const notes = [note(3.0, 46, 0.8), note(3.02, 74, 0.35)];
+
+    // When overtones are removed
+    // Then only the B♭2 remains
+    expect(removeOvertones(notes).map((n) => n.pitchMidi)).toEqual([46]);
+  });
+
   it('keeps octaves inside a strummed chord when both are played firmly', () => {
     // Given A2 and A3 strummed together at similar loudness
     const notes = [note(5.3, 45, 0.76), note(5.33, 57, 0.46)];

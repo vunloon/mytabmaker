@@ -1,7 +1,7 @@
 import type { DetectedNote } from './types';
 
-/** Octave, octave plus a fifth, and two octaves: the overtones a guitar string sounds most strongly. */
-const OVERTONE_INTERVALS = [12, 19, 24];
+/** Semitones from a string's note to its 2nd to 6th harmonics, the overtones a guitar sounds most strongly. */
+const OVERTONE_INTERVALS = [12, 19, 24, 28, 31];
 const SAME_ONSET_SECONDS = 0.05;
 const MAX_OVERTONE_LOUDNESS = 0.5;
 
