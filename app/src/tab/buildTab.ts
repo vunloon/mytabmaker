@@ -1,25 +1,30 @@
 import { toAlphaTex } from './alphatex';
-import { chordShape, labelBeats } from './chords';
-import { assignFrets } from './fretboard';
+import { chordName, chordShape, labelBeats } from './chords';
+import { assignFrets, suggestCapo } from './fretboard';
 import { removeOvertones } from './harmonics';
 import { quantise, TICKS_PER_BEAT } from './quantise';
+import { mergeRingingRepeats } from './sustain';
 import { foldTempo } from './tempo';
 import type { HeardNote, TabBeat } from './types';
 
+export type CapoSetting = number | 'auto';
+
 /**
- * Turns detected notes and tempo into an alphaTex tab.
- * In chord mode every strum is drawn as the standard shape of its beat's chord, named when the chord changes.
+ * Turns detected notes and tempo into tab beats at a comfortable tempo, frets counted from the capo.
+ * In chord mode every strum is drawn as the standard shape of its beat's chord, named by its shape when the chord changes.
  */
-export function buildTab(
+export function buildBeats(
   notes: HeardNote[],
   detectedBpm: number,
   firstBeatSeconds: number,
-  title: string,
   chordMode: boolean,
-): string {
+  capoSetting: CapoSetting,
+): { bpm: number; capo: number; beats: TabBeat[] } {
   const bpm = foldTempo(detectedBpm);
-  const events = quantise(removeOvertones(notes), bpm, firstBeatSeconds);
-  const shapes = assignFrets(events.map((e) => e.pitches));
+  const events = quantise(removeOvertones(mergeRingingRepeats(notes)), bpm, firstBeatSeconds);
+  const chords = events.map((e) => e.pitches);
+  const capo = capoSetting === 'auto' ? suggestCapo(chords) : capoSetting;
+  const shapes = assignFrets(chords, capo);
   const labels = chordMode ? labelBeats(events) : [];
   let shownChord: string | undefined;
 
@@ -27,9 +32,24 @@ export function buildTab(
     const timing = { startTick: e.startTick, durationTicks: e.durationTicks };
     const chord = labels[Math.floor(e.startTick / TICKS_PER_BEAT)];
     if (!chord || e.pitches.length < 2) return { ...timing, notes: shapes[i] };
-    const chordName = chord.name === shownChord ? undefined : chord.name;
-    shownChord = chord.name;
-    return { ...timing, notes: chordShape(chord), chordName };
+    const asPlayed = { root: (chord.root - capo + 12) % 12, minor: chord.minor };
+    const name = chordName(asPlayed);
+    const shownName = name === shownChord ? undefined : name;
+    shownChord = name;
+    return { ...timing, notes: chordShape(asPlayed), chordName: shownName };
   });
-  return toAlphaTex(beats, bpm, title);
+  return { bpm, capo, beats };
+}
+
+/** Turns detected notes and tempo into an alphaTex tab, and reports the capo it is written for. */
+export function buildTab(
+  notes: HeardNote[],
+  detectedBpm: number,
+  firstBeatSeconds: number,
+  title: string,
+  chordMode: boolean,
+  capoSetting: CapoSetting,
+): { tex: string; capo: number } {
+  const { bpm, capo, beats } = buildBeats(notes, detectedBpm, firstBeatSeconds, chordMode, capoSetting);
+  return { tex: toAlphaTex(beats, bpm, title, capo), capo };
 }

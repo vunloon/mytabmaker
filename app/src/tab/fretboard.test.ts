@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assignFrets, MAX_FRET } from './fretboard';
+import { assignFrets, MAX_FRET, suggestCapo } from './fretboard';
 
 const sortByString = (notes: { string: number; fret: number }[]) =>
   [...notes].sort((a, b) => a.string - b.string);
@@ -72,10 +72,47 @@ describe('assignFrets', () => {
     }
   });
 
+  it('counts frets from the capo', () => {
+    // Given B♭2 and D4 played with a capo on fret 3, as in a G-shape arrangement
+    const chords = [[46, 62]];
+
+    // When frets are assigned with capo 3
+    const [shape] = assignFrets(chords, 3);
+
+    // Then it is the G-shape bass on the low E and the open B string: 3.6 + 0.2
+    expect(sortByString(shape)).toEqual([
+      { string: 2, fret: 0 },
+      { string: 6, fret: 3 },
+    ]);
+  });
+
+  it('drops notes below the capo', () => {
+    // Given low F2, which a capo on fret 3 makes impossible to play
+    // When frets are assigned with capo 3
+    // Then nothing can be played
+    expect(assignFrets([[41]], 3)).toEqual([[]]);
+  });
+
   it('returns an empty shape for an empty chord', () => {
     // Given an event with no pitches
     // When frets are assigned
     // Then the shape is empty
     expect(assignFrets([[]])).toEqual([[]]);
+  });
+});
+
+describe('suggestCapo', () => {
+  it('suggests capo 3 for a B♭ fingerstyle pattern played with G shapes', () => {
+    // Given a bar sounding G-shape picking three semitones up (B♭, then F over A)
+    const chords = [[46, 62], [53], [58], [53], [45, 65], [53], [60], [53]];
+
+    // When a capo is suggested
+    // Then it is fret 3, where the pattern uses open strings and low frets
+    expect(suggestCapo(chords)).toBe(3);
+  });
+
+  it('suggests no capo for music that already sits in open positions', () => {
+    // Given an open A minor chord and an open E melody note
+    expect(suggestCapo([[45, 52, 57, 60, 64], [64], [59], [57]])).toBe(0);
   });
 });

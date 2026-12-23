@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { toAlphaTex } from './alphatex';
 
-const bodyOf = (tex: string) => tex.slice(tex.indexOf('\\staff')).split('\n').slice(1).join('\n').trim();
+const bodyOf = (tex: string) => tex.slice(tex.indexOf('\\staff')).split('\n').slice(1).filter((l) => !l.startsWith('\\capo')).join('\n').trim();
 
 describe('toAlphaTex', () => {
   it('writes a tab-only guitar track with title and tempo', () => {
@@ -15,6 +15,17 @@ describe('toAlphaTex', () => {
     expect(tex).toContain('\\title "My song"');
     expect(tex).toContain('\\tempo 96');
     expect(tex).toContain('\\staff {tabs}');
+  });
+
+  it('writes the capo when one is used', () => {
+    // Given one note in a tab for capo 3
+    const beats = [{ startTick: 0, durationTicks: 16, notes: [{ string: 2, fret: 0 }] }];
+
+    // When converted
+    const tex = toAlphaTex(beats, 70, 't', 3);
+
+    // Then the staff carries the capo
+    expect(tex).toContain('\\staff {tabs}\n\\capo 3\n');
   });
 
   it('fills the rest of the bar with rests', () => {

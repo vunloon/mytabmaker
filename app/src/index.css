@@ -71,7 +71,8 @@ button:disabled {
   min-height: 200px;
 }
 
-.mode {
+.mode,
+.capo {
   display: flex;
   align-items: center;
   gap: 6px;

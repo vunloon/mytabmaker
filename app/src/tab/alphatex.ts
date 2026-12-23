@@ -38,8 +38,8 @@ function noteToken(beat: TabBeat, value: string, dotted: boolean): string {
   return `${body}.${withEffects(value, dotted, beat.chordName)}`;
 }
 
-/** Builds an alphaTex document with one tab-only guitar track in 4/4. */
-export function toAlphaTex(beats: TabBeat[], bpm: number, title: string): string {
+/** Builds an alphaTex document with one tab-only guitar track in 4/4, frets counted from the capo. */
+export function toAlphaTex(beats: TabBeat[], bpm: number, title: string, capo = 0): string {
   const lastTick = Math.max(0, ...beats.map((b) => b.startTick + b.durationTicks));
   const barCount = Math.max(1, Math.ceil(lastTick / TICKS_PER_BAR));
   const bars: string[] = [];
@@ -65,5 +65,7 @@ export function toAlphaTex(beats: TabBeat[], bpm: number, title: string): string
   }
 
   const safeTitle = title.replace(/"/g, "'");
-  return [`\\title "${safeTitle}"`, `\\tempo ${Math.round(bpm)}`, '.', '\\track "Guitar"', '\\staff {tabs}', bars.join('\n')].join('\n');
+  const header = [`\\title "${safeTitle}"`, `\\tempo ${Math.round(bpm)}`, '.', '\\track "Guitar"', '\\staff {tabs}'];
+  if (capo > 0) header.push(`\\capo ${capo}`);
+  return [...header, bars.join('\n')].join('\n');
 }

@@ -17,7 +17,7 @@ describe('generated tab loads in alphaTab', () => {
     ];
 
     // When the full pipeline runs in notes mode and alphaTab parses the result
-    const score = importer.ScoreLoader.loadAlphaTex(buildTab(notes, 100, beat, 'Test riff', false));
+    const score = importer.ScoreLoader.loadAlphaTex(buildTab(notes, 100, beat, 'Test riff', false, 0).tex);
 
     // Then the score has the title, tempo, one guitar track and the expected notes
     expect(score.title).toBe('Test riff');
@@ -45,7 +45,7 @@ describe('generated tab loads in alphaTab', () => {
     ];
 
     // When the pipeline runs in chord mode and alphaTab parses the result
-    const score = importer.ScoreLoader.loadAlphaTex(buildTab(notes, 148, 0, 'Song', true));
+    const score = importer.ScoreLoader.loadAlphaTex(buildTab(notes, 148, 0, 'Song', true, 0).tex);
 
     // Then the tempo is halved, each strum is a full standard shape, names appear only on changes,
     // and the picked note stays a single note
@@ -61,5 +61,27 @@ describe('generated tab loads in alphaTab', () => {
     expect(frets).toEqual(['13331', '13331', '133211', '5']);
     const names = played.map((b) => (b.chordId ? staff.getChord(b.chordId)?.name : null));
     expect(names).toEqual(['Bb', null, 'F', null]);
+  });
+
+  it('writes a G-shape fingerstyle bar for capo 3 and still plays the pitches that were heard', () => {
+    // Given the first bar of a B♭ fingerstyle pattern, one eighth note every 0.43 s
+    const eighth = 0.43;
+    const played = [[46, 62], [53], [58], [53], [45, 65], [53], [60], [53]];
+    const notes = played.flatMap((pitches, i) =>
+      pitches.map((p) => ({ startSeconds: i * eighth, durationSeconds: eighth, pitchMidi: p, amplitude: 0.7 })),
+    );
+
+    // When the pipeline chooses the capo itself and alphaTab parses the result
+    const { tex, capo } = buildTab(notes, 140, 0, 'Fingerstyle', false, 'auto');
+    const score = importer.ScoreLoader.loadAlphaTex(tex);
+
+    // Then it picks capo 3, writes the G-shape frets, and playback pitches match what was heard
+    expect(capo).toBe(3);
+    expect(score.tracks[0].staves[0].capo).toBe(3);
+    const beats = beatsOf(score).filter((b) => b.notes.length > 0);
+    const written = beats.map((b) => b.notes.map((n) => n.fret).sort((x, y) => x - y).join('+'));
+    expect(written).toEqual(['0+3', '0', '0', '0', '2+3', '0', '2', '0']);
+    const heard = beats.map((b) => b.notes.map((n) => n.realValue).sort((x, y) => x - y));
+    expect(heard).toEqual(played);
   });
 });

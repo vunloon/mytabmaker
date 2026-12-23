@@ -1,19 +1,14 @@
-import { addPitchBendsToNoteEvents, BasicPitch, noteFramesToTime, outputToNotesPoly } from '@spotify/basic-pitch';
+import { BasicPitch } from '@spotify/basic-pitch';
 import { EssentiaWASM } from 'essentia.js/dist/essentia-wasm.es.js';
 import Essentia from 'essentia.js/dist/essentia.js-core.es.js';
 import type { HeardNote } from '../tab/types';
+import { framesToNotes } from './basicPitchNotes';
 
 export type AnalysisRequest = { pitchAudio: Float32Array; rhythmAudio: Float32Array };
 export type AnalysisMessage =
   | { type: 'progress'; stage: 'notes' | 'rhythm'; percent: number }
   | { type: 'done'; notes: HeardNote[]; bpm: number; firstBeatSeconds: number }
   | { type: 'error'; message: string };
-
-const ONSET_THRESHOLD = 0.5;
-const FRAME_THRESHOLD = 0.3;
-const MIN_NOTE_FRAMES = 11;
-const GUITAR_MIN_HZ = 75;
-const GUITAR_MAX_HZ = 1400;
 
 const post = (message: AnalysisMessage) => self.postMessage(message);
 
@@ -36,13 +31,7 @@ async function detectNotes(audio: Float32Array): Promise<HeardNote[]> {
     },
     (p) => post({ type: 'progress', stage: 'notes', percent: Math.round(p * 100) }),
   );
-  const events = outputToNotesPoly(frames, onsets, ONSET_THRESHOLD, FRAME_THRESHOLD, MIN_NOTE_FRAMES, true, GUITAR_MAX_HZ, GUITAR_MIN_HZ);
-  return noteFramesToTime(addPitchBendsToNoteEvents(contours, events)).map((n) => ({
-    startSeconds: n.startTimeSeconds,
-    durationSeconds: n.durationSeconds,
-    pitchMidi: n.pitchMidi,
-    amplitude: n.amplitude,
-  }));
+  return framesToNotes(frames, onsets, contours);
 }
 
 function detectRhythm(audio: Float32Array): { bpm: number; firstBeatSeconds: number } {

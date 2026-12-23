@@ -31,7 +31,7 @@ const OPEN_SHAPES: Record<string, Fingering> = {
 const E_SHAPE = { major: [0, 2, 2, 1, 0, 0], minor: [0, 2, 2, 0, 0, 0], rootPitchClass: 4 };
 const A_SHAPE = { major: [null, 0, 2, 2, 2, 0], minor: [null, 0, 2, 2, 1, 0], rootPitchClass: 9 };
 
-const chordName = (chord: Chord) => NOTE_NAMES[chord.root] + (chord.minor ? 'm' : '');
+export const chordName = (chord: Chord) => NOTE_NAMES[chord.root] + (chord.minor ? 'm' : '');
 
 const chordTones = (chord: Chord) => [chord.root, chord.root + (chord.minor ? 3 : 4), chord.root + 7].map((p) => p % 12);
 

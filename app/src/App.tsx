@@ -2,7 +2,8 @@ import { AlphaTabApi, synth } from '@coderline/alphatab';
 import { useEffect, useRef, useState } from 'react';
 import type { AnalysisMessage } from './audio/analysis.worker';
 import { decodeAudio } from './audio/decode';
-import { buildTab } from './tab/buildTab';
+import { buildTab, type CapoSetting } from './tab/buildTab';
+import { MAX_CAPO } from './tab/fretboard';
 import { foldTempo } from './tab/tempo';
 
 type Analysis = { result: Extract<AnalysisMessage, { type: 'done' }>; title: string };
@@ -42,6 +43,8 @@ export default function App() {
   const [playerReady, setPlayerReady] = useState(false);
   const [speed, setSpeed] = useState(1);
   const [chordMode, setChordMode] = useState(false);
+  const [capoSetting, setCapoSetting] = useState<CapoSetting>('auto');
+  const [capoUsed, setCapoUsed] = useState<number | null>(null);
   const analysis = useRef<Analysis | null>(null);
 
   useEffect(() => {
@@ -63,23 +66,32 @@ export default function App() {
       const { pitchAudio, rhythmAudio } = await decodeAudio(file);
       const result = await analyse(pitchAudio, rhythmAudio, (text) => setStatus({ kind: 'working', text }));
       analysis.current = { result, title: file.name.replace(/\.[^.]+$/, '') };
-      showTab(chordMode);
+      showTab(chordMode, capoSetting);
       setStatus({ kind: 'ready', bpm: Math.round(foldTempo(result.bpm)), noteCount: result.notes.length });
     } catch (e) {
       setStatus({ kind: 'error', text: e instanceof Error ? e.message : String(e) });
     }
   }
 
-  function showTab(asChords: boolean) {
+  function showTab(asChords: boolean, capo: CapoSetting) {
     if (!analysis.current) return;
     const { result, title } = analysis.current;
-    api.current?.tex(buildTab(result.notes, result.bpm, result.firstBeatSeconds, title, asChords));
+    const tab = buildTab(result.notes, result.bpm, result.firstBeatSeconds, title, asChords, capo);
+    setCapoUsed(tab.capo);
+    api.current?.tex(tab.tex);
   }
 
   function changeChordMode(asChords: boolean) {
     setChordMode(asChords);
     api.current?.stop();
-    showTab(asChords);
+    showTab(asChords, capoSetting);
+  }
+
+  function changeCapo(value: string) {
+    const capo: CapoSetting = value === 'auto' ? 'auto' : Number(value);
+    setCapoSetting(capo);
+    api.current?.stop();
+    showTab(chordMode, capo);
   }
 
   function changeSpeed(value: number) {
@@ -113,6 +125,17 @@ export default function App() {
         <label className="speed">
           Speed {Math.round(speed * 100)}%
           <input type="range" min={0.25} max={1.5} step={0.05} value={speed} onChange={(e) => changeSpeed(Number(e.target.value))} />
+        </label>
+        <label className="capo">
+          Capo
+          <select value={String(capoSetting)} onChange={(e) => changeCapo(e.target.value)}>
+            <option value="auto">Auto{capoSetting === 'auto' && capoUsed !== null ? ` (fret ${capoUsed})` : ''}</option>
+            {Array.from({ length: MAX_CAPO + 1 }, (_, fret) => (
+              <option key={fret} value={fret}>
+                {fret === 0 ? 'None' : `Fret ${fret}`}
+              </option>
+            ))}
+          </select>
         </label>
         <label className="mode">
           <input type="checkbox" checked={chordMode} onChange={(e) => changeChordMode(e.target.checked)} />
