@@ -1,8 +1,8 @@
 import { addPitchBendsToNoteEvents, noteFramesToTime, outputToNotesPoly } from '@spotify/basic-pitch';
 import type { HeardNote } from '../tab/types';
 
-const ONSET_THRESHOLD = 0.5;
-const FRAME_THRESHOLD = 0.3;
+const ONSET_THRESHOLD = 0.75;
+const FRAME_THRESHOLD = 0.45;
 const MIN_NOTE_FRAMES = 11;
 const GUITAR_MIN_HZ = 75;
 const GUITAR_MAX_HZ = 1400;
