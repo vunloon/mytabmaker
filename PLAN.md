@@ -21,7 +21,7 @@ Upload a song (or record from the mic), get back playable guitar tab, with playb
 ## Technology stack
 - App: TypeScript + React, built with Vite; Web Audio API for decoding and mic; Web Workers for heavy analysis.
 - Notes: Basic Pitch (`@spotify/basic-pitch`, TensorFlow.js).
-- Tempo, beats, chords: Essentia.js (WebAssembly).
+- Tempo and beats: Essentia.js (WebAssembly). Chords: our own TypeScript, matched from the detected notes.
 - Fret assignment and quantisation: our own TypeScript.
 - Display, playback, export: alphaTab (`@coderline/alphatab`).
 - Tests: Vitest (unit, Given/When/Then), Playwright (end-to-end).
