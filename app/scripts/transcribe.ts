@@ -2,7 +2,7 @@
  * Runs the app's note and beat detection on a recording outside the browser and saves the result as JSON,
  * so tab accuracy can be measured repeatably. Needs the dev server running (it serves the Basic Pitch model).
  *
- * Usage: node scripts/transcribe.ts <mono-22050.wav> <mono-44100.wav> <out.json>
+ * Usage: npx tsx scripts/transcribe.ts <mono-22050.wav> <mono-44100.wav> <out.json> [--keep-raw]
  */
 import { BasicPitch } from '@spotify/basic-pitch';
 import { createRequire } from 'node:module';
@@ -43,4 +43,8 @@ await new BasicPitch('http://localhost:5179/basic-pitch/model.json').evaluateMod
 
 const notes = framesToNotes(frames, onsets, contours);
 writeFileSync(outPath, JSON.stringify({ bpm: rhythm.bpm, beats, notes }));
+if (process.argv.includes('--keep-raw')) {
+  const round = (rows: number[][]) => rows.map((r) => r.map((v) => Math.round(v * 1000) / 1000));
+  writeFileSync(outPath.replace(/\.json$/, '.raw.json'), JSON.stringify({ frames: round(frames), onsets: round(onsets), contours: round(contours) }));
+}
 console.log(`bpm ${rhythm.bpm.toFixed(1)}, ${beats.length} beats, ${notes.length} notes -> ${outPath}`);

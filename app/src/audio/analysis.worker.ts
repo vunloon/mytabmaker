@@ -7,7 +7,7 @@ import { framesToNotes } from './basicPitchNotes';
 export type AnalysisRequest = { pitchAudio: Float32Array; rhythmAudio: Float32Array };
 export type AnalysisMessage =
   | { type: 'progress'; stage: 'notes' | 'rhythm'; percent: number }
-  | { type: 'done'; notes: HeardNote[]; bpm: number; firstBeatSeconds: number }
+  | { type: 'done'; notes: HeardNote[]; beats: number[] }
   | { type: 'error'; message: string };
 
 const post = (message: AnalysisMessage) => self.postMessage(message);
@@ -34,21 +34,22 @@ async function detectNotes(audio: Float32Array): Promise<HeardNote[]> {
   return framesToNotes(frames, onsets, contours);
 }
 
-function detectRhythm(audio: Float32Array): { bpm: number; firstBeatSeconds: number } {
+function detectBeats(audio: Float32Array): number[] {
   const essentia = new Essentia(EssentiaWASM);
   const signal = essentia.arrayToVector(audio);
   const result = essentia.RhythmExtractor2013(signal);
   const beats: number[] = Array.from(essentia.vectorToArray(result.ticks));
   signal.delete();
-  return { bpm: result.bpm, firstBeatSeconds: beats[0] ?? 0 };
+  return beats;
 }
 
 self.onmessage = async (event: MessageEvent<AnalysisRequest>) => {
   try {
     const notes = await detectNotes(event.data.pitchAudio);
     post({ type: 'progress', stage: 'rhythm', percent: 0 });
-    const { bpm, firstBeatSeconds } = detectRhythm(event.data.rhythmAudio);
-    post({ type: 'done', notes, bpm, firstBeatSeconds });
+    const beats = detectBeats(event.data.rhythmAudio);
+    if (beats.length < 2) throw new Error('Could not find a steady beat in this recording.');
+    post({ type: 'done', notes, beats });
   } catch (e) {
     post({ type: 'error', message: e instanceof Error ? e.message : String(e) });
   }

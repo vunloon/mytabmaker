@@ -4,7 +4,6 @@ import type { AnalysisMessage } from './audio/analysis.worker';
 import { decodeAudio } from './audio/decode';
 import { buildTab, type CapoSetting } from './tab/buildTab';
 import { MAX_CAPO } from './tab/fretboard';
-import { foldTempo } from './tab/tempo';
 
 type Analysis = { result: Extract<AnalysisMessage, { type: 'done' }>; title: string };
 
@@ -66,8 +65,8 @@ export default function App() {
       const { pitchAudio, rhythmAudio } = await decodeAudio(file);
       const result = await analyse(pitchAudio, rhythmAudio, (text) => setStatus({ kind: 'working', text }));
       analysis.current = { result, title: file.name.replace(/\.[^.]+$/, '') };
-      showTab(chordMode, capoSetting);
-      setStatus({ kind: 'ready', bpm: Math.round(foldTempo(result.bpm)), noteCount: result.notes.length });
+      const bpm = showTab(chordMode, capoSetting);
+      setStatus({ kind: 'ready', bpm: Math.round(bpm ?? 0), noteCount: result.notes.length });
     } catch (e) {
       setStatus({ kind: 'error', text: e instanceof Error ? e.message : String(e) });
     }
@@ -76,9 +75,10 @@ export default function App() {
   function showTab(asChords: boolean, capo: CapoSetting) {
     if (!analysis.current) return;
     const { result, title } = analysis.current;
-    const tab = buildTab(result.notes, result.bpm, result.firstBeatSeconds, title, asChords, capo);
+    const tab = buildTab(result.notes, result.beats, title, asChords, capo);
     setCapoUsed(tab.capo);
     api.current?.tex(tab.tex);
+    return tab.bpm;
   }
 
   function changeChordMode(asChords: boolean) {

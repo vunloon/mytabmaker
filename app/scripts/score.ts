@@ -27,7 +27,7 @@ const ref: Event[] = reference.bars.flatMap((bar, b) =>
   })),
 );
 
-const { bpm, capo: appCapo, beats } = buildBeats(analysis.notes, analysis.bpm, analysis.beats[0] ?? 0, false, 'auto');
+const { bpm, capo: appCapo, beats } = buildBeats(analysis.notes, analysis.beats, false, 'auto');
 const played = beats.filter((b) => b.notes.length > 0);
 const firstTick = played[0].startTick;
 const app: Event[] = played
@@ -96,4 +96,33 @@ if (process.argv.includes('--extras')) {
     const extra = a.notes.filter((n) => !pair || !pair[0].notes.some((m) => m.pitch === n.pitch));
     if (extra.length) console.log(`  t${a.tick - firstTick}: ${extra.map((n) => `pitch ${n.pitch}`).join(', ')}${pair ? '' : ' [whole event extra]'}`);
   }
+}
+
+if (process.argv.includes('--classify')) {
+  // What is ringing in the reference at each tick: the last note played on each string.
+  const ringingAt = (tick: number) => {
+    const last = new Map<number, number>();
+    for (const r of ref) if (r.tick <= tick) for (const n of r.notes) last.set(n.string, n.pitch);
+    return [...last.values()];
+  };
+  const kinds = { ringingRepeat: 0, overtoneOfRinging: 0, neighbourOfRinging: 0, other: 0 };
+  const others: string[] = [];
+  const lastRefTick = pairs.at(-1)![1].tick;
+  for (const a of app.filter((e) => e.tick <= lastRefTick)) {
+    const pair = pairs.find(([, x]) => x === a);
+    const refTick = pair ? pair[0].tick : ref.findLast((r) => r.tick <= a.tick - firstTick)?.tick ?? 0;
+    const ringing = ringingAt(refTick);
+    for (const n of a.notes) {
+      if (pair && pair[0].notes.some((m) => m.pitch === n.pitch)) continue;
+      if (ringing.includes(n.pitch)) kinds.ringingRepeat++;
+      else if (ringing.some((p) => [12, 19, 24, 28, 31].includes(n.pitch - p))) kinds.overtoneOfRinging++;
+      else if (ringing.some((p) => Math.abs(n.pitch - p) <= 2)) kinds.neighbourOfRinging++;
+      else {
+        kinds.other++;
+        others.push(`${n.pitch}@t${a.tick - firstTick}`);
+      }
+    }
+  }
+  console.log('\nextra notes by kind:', kinds);
+  console.log('other:', others.join(' '));
 }

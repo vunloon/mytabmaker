@@ -2,6 +2,8 @@ import { importer, model } from '@coderline/alphatab';
 import { describe, expect, it } from 'vitest';
 import { buildTab } from './buildTab';
 
+const steadyBeats = (bpm: number, firstBeat: number) => Array.from({ length: 40 }, (_, i) => firstBeat + (i * 60) / bpm);
+
 const beatsOf = (score: model.Score) => score.tracks[0].staves[0].bars.flatMap((bar) => bar.voices[0].beats);
 
 describe('generated tab loads in alphaTab', () => {
@@ -17,7 +19,7 @@ describe('generated tab loads in alphaTab', () => {
     ];
 
     // When the full pipeline runs in notes mode and alphaTab parses the result
-    const score = importer.ScoreLoader.loadAlphaTex(buildTab(notes, 100, beat, 'Test riff', false, 0).tex);
+    const score = importer.ScoreLoader.loadAlphaTex(buildTab(notes, steadyBeats(100, beat), 'Test riff', false, 0).tex);
 
     // Then the score has the title, tempo, one guitar track and the expected notes
     expect(score.title).toBe('Test riff');
@@ -45,7 +47,7 @@ describe('generated tab loads in alphaTab', () => {
     ];
 
     // When the pipeline runs in chord mode and alphaTab parses the result
-    const score = importer.ScoreLoader.loadAlphaTex(buildTab(notes, 148, 0, 'Song', true, 0).tex);
+    const score = importer.ScoreLoader.loadAlphaTex(buildTab(notes, steadyBeats(148, 0), 'Song', true, 0).tex);
 
     // Then the tempo is halved, each strum is a full standard shape, names appear only on changes,
     // and the picked note stays a single note
@@ -72,7 +74,7 @@ describe('generated tab loads in alphaTab', () => {
     );
 
     // When the pipeline chooses the capo itself and alphaTab parses the result
-    const { tex, capo } = buildTab(notes, 140, 0, 'Fingerstyle', false, 'auto');
+    const { tex, capo } = buildTab(notes, steadyBeats(140, 0), 'Fingerstyle', false, 'auto');
     const score = importer.ScoreLoader.loadAlphaTex(tex);
 
     // Then it picks capo 3, writes the G-shape frets, and playback pitches match what was heard

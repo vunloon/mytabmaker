@@ -56,9 +56,18 @@ describe('removeOvertones', () => {
     expect(removeOvertones(notes)).toHaveLength(2);
   });
 
-  it('keeps a quiet octave note that starts at a different time', () => {
-    // Given a quiet A5 played half a second after a loud A4
-    const notes = [note(1.0, 69, 0.9), note(1.5, 81, 0.3)];
+  it('removes a quiet overtone of a note that is still ringing', () => {
+    // Given B♭3 plucked at 1.0 s and still ringing at 1.3 s, when a quiet B♭4 is detected
+    const notes = [{ ...note(1.0, 58, 0.68), durationSeconds: 0.7 }, note(1.3, 70, 0.35)];
+
+    // When overtones are removed
+    // Then only B♭3 remains
+    expect(removeOvertones(notes).map((n) => n.pitchMidi)).toEqual([58]);
+  });
+
+  it('keeps a quiet octave note played after the lower note has stopped', () => {
+    // Given a quiet A5 played after a loud A4 has finished ringing
+    const notes = [note(1.0, 69, 0.9), note(1.6, 81, 0.3)];
 
     // When overtones are removed
     // Then both notes stay

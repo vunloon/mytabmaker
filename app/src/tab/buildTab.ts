@@ -4,24 +4,24 @@ import { assignFrets, suggestCapo } from './fretboard';
 import { removeOvertones } from './harmonics';
 import { quantise, TICKS_PER_BEAT } from './quantise';
 import { mergeRingingRepeats } from './sustain';
-import { foldTempo } from './tempo';
+import { foldBeats } from './tempo';
 import type { HeardNote, TabBeat } from './types';
 
 export type CapoSetting = number | 'auto';
 
 /**
- * Turns detected notes and tempo into tab beats at a comfortable tempo, frets counted from the capo.
+ * Turns detected notes and beat times into tab beats at a comfortable tempo, frets counted from the capo.
  * In chord mode every strum is drawn as the standard shape of its beat's chord, named by its shape when the chord changes.
  */
 export function buildBeats(
   notes: HeardNote[],
-  detectedBpm: number,
-  firstBeatSeconds: number,
+  detectedBeats: number[],
   chordMode: boolean,
   capoSetting: CapoSetting,
 ): { bpm: number; capo: number; beats: TabBeat[] } {
-  const bpm = foldTempo(detectedBpm);
-  const events = quantise(removeOvertones(mergeRingingRepeats(notes)), bpm, firstBeatSeconds);
+  const cleaned = removeOvertones(mergeRingingRepeats(notes));
+  const { beats: songBeats, bpm } = foldBeats(detectedBeats, cleaned);
+  const events = quantise(cleaned, songBeats);
   const chords = events.map((e) => e.pitches);
   const capo = capoSetting === 'auto' ? suggestCapo(chords) : capoSetting;
   const shapes = assignFrets(chords, capo);
@@ -41,15 +41,14 @@ export function buildBeats(
   return { bpm, capo, beats };
 }
 
-/** Turns detected notes and tempo into an alphaTex tab, and reports the capo it is written for. */
+/** Turns detected notes and beat times into an alphaTex tab, and reports the capo it is written for. */
 export function buildTab(
   notes: HeardNote[],
-  detectedBpm: number,
-  firstBeatSeconds: number,
+  detectedBeats: number[],
   title: string,
   chordMode: boolean,
   capoSetting: CapoSetting,
-): { tex: string; capo: number } {
-  const { bpm, capo, beats } = buildBeats(notes, detectedBpm, firstBeatSeconds, chordMode, capoSetting);
-  return { tex: toAlphaTex(beats, bpm, title, capo), capo };
+): { tex: string; capo: number; bpm: number } {
+  const { bpm, capo, beats } = buildBeats(notes, detectedBeats, chordMode, capoSetting);
+  return { tex: toAlphaTex(beats, bpm, title, capo), capo, bpm };
 }

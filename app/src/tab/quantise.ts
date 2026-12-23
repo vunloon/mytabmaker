@@ -5,29 +5,40 @@ export const TICKS_PER_BAR = 16;
 /** Strings of one strum sound up to this long after the first string. */
 const STRUM_SECONDS = 0.08;
 
+/** Position in beats, following the detected beats and extending the nearest beat length before the first and after the last. */
+function beatPosition(seconds: number, beats: number[]): number {
+  let i = 0;
+  while (i < beats.length - 2 && beats[i + 1] <= seconds) i++;
+  return i + (seconds - beats[i]) / (beats[i + 1] - beats[i]);
+}
+
 /**
- * Snaps notes onto a sixteenth-note grid in 4/4, aligned to the first detected beat.
- * Notes within one strum, or on the same tick, become one chord; each event lasts until the next one or the bar line.
+ * Snaps notes onto a sixteenth-note grid in 4/4 that follows the detected beats, so a player's tempo drift does not
+ * push notes off their beat. Bar 1 starts on the beat of the first note. Notes within one strum, or on the same tick,
+ * become one chord; each event lasts until the next one or the bar line. Needs at least two beats.
  */
-export function quantise(notes: DetectedNote[], bpm: number, firstBeatSeconds: number): TabEvent[] {
+export function quantise(notes: DetectedNote[], beats: number[]): TabEvent[] {
   if (notes.length === 0) return [];
-  const beatSeconds = 60 / bpm;
-  const tickSeconds = beatSeconds / TICKS_PER_BEAT;
-  const earliest = Math.min(...notes.map((n) => n.startSeconds));
-  const lead = firstBeatSeconds - earliest - tickSeconds / 2;
-  const beatsBefore = Math.max(0, Math.ceil(lead / beatSeconds));
-  const origin = firstBeatSeconds - beatsBefore * beatSeconds;
-  const toTick = (seconds: number) => Math.round((seconds - origin) / tickSeconds);
+  const toTick = (seconds: number) => Math.round(beatPosition(seconds, beats) * TICKS_PER_BEAT);
+
+  const strums: { start: number; notes: DetectedNote[] }[] = [];
+  for (const n of [...notes].sort((a, b) => a.startSeconds - b.startSeconds)) {
+    const current = strums.at(-1);
+    if (current && n.startSeconds - current.start <= STRUM_SECONDS) current.notes.push(n);
+    else strums.push({ start: n.startSeconds, notes: [n] });
+  }
+
+  const earliestTick = toTick(strums[0].start);
+  const shift = -Math.floor(earliestTick / TICKS_PER_BEAT) * TICKS_PER_BEAT;
 
   const byTick = new Map<number, { end: number; pitches: Set<number> }>();
-  let strumStart = -Infinity;
-  for (const n of [...notes].sort((a, b) => a.startSeconds - b.startSeconds)) {
-    if (n.startSeconds - strumStart > STRUM_SECONDS) strumStart = n.startSeconds;
-    const start = Math.max(0, toTick(strumStart));
-    const end = Math.max(start + 1, toTick(strumStart + n.durationSeconds));
-    const event = byTick.get(start) ?? { end, pitches: new Set<number>() };
-    event.end = Math.max(event.end, end);
-    event.pitches.add(n.pitchMidi);
+  for (const strum of strums) {
+    const start = toTick(strum.start) + shift;
+    const event = byTick.get(start) ?? { end: start + 1, pitches: new Set<number>() };
+    for (const n of strum.notes) {
+      event.end = Math.max(event.end, toTick(strum.start + n.durationSeconds) + shift);
+      event.pitches.add(n.pitchMidi);
+    }
     byTick.set(start, event);
   }
 
