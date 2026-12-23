@@ -19,7 +19,7 @@ export function HelpDialog({ open, onClose }: { open: boolean; onClose: () => vo
     >
       <div className="help-body">
         <header>
-          <h2 id="help-title">How to use Guitar Tab Maker</h2>
+          <h2 id="help-title">How to use My Tab Maker</h2>
           <button type="button" aria-label="Close help" onClick={onClose}>
             ×
           </button>

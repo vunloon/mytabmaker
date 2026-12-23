@@ -283,7 +283,7 @@ export default function App() {
     <main>
       <header className="page-header">
         <div>
-          <h1>Guitar Tab Maker</h1>
+          <h1>My Tab Maker</h1>
           <p>Upload a recording of solo guitar or ukulele and get a guitar or ukulele tab you can play along with.</p>
         </div>
         <button className="help-button" onClick={() => setHelpOpen(true)}>
