@@ -38,6 +38,12 @@ The page reloads by itself when you change the code, so there is no need to rest
   lsof -ti :5179 | xargs kill      # use 5173 if you started it with npm run dev
   ```
 
+- From inside Claude Code, type the same command with `!` in front, so it runs in the session:
+
+  ```
+  ! lsof -ti :5179 | xargs kill
+  ```
+
 ## Compile
 
 ```bash
