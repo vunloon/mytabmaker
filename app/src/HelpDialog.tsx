@@ -28,13 +28,16 @@ export function HelpDialog({ open, onClose }: { open: boolean; onClose: () => vo
         <h3>1. Make a tab from a recording</h3>
         <ol>
           <li>
-            Click <b>Open audio or tab file</b> and choose a recording of solo acoustic guitar (MP3, WAV, M4A…).
+            Pick the <b>Instrument</b> you want to play: guitar, or ukulele in standard GCEA or low G tuning.
+          </li>
+          <li>
+            Click <b>Open audio or tab file</b> and choose a recording of solo guitar or ukulele (MP3, WAV, M4A…).
           </li>
           <li>Wait while it listens for notes and finds the beat. A 2–3 minute song takes about 20 seconds on a recent computer.</li>
           <li>The tab appears below. Everything runs in your browser; the recording is not uploaded anywhere.</li>
         </ol>
         <p className="help-note">
-          <b>Works best for solo guitar.</b> Singing, bass, piano or other instruments in the recording get mixed into the
+          <b>Works best for solo guitar or ukulele.</b> Singing, bass, piano or other instruments in the recording get mixed into the
           tab as extra notes, and heavy distortion adds false ones.
         </p>
 
@@ -50,8 +53,12 @@ export function HelpDialog({ open, onClose }: { open: boolean; onClose: () => vo
           <li>Click a beat to start playback from there.</li>
         </ul>
 
-        <h3>3. Capo and strummed songs</h3>
+        <h3>3. Instrument, capo and strummed songs</h3>
         <ul>
+          <li>
+            <b>Instrument</b> writes the tab for guitar or ukulele, whatever was recorded. A guitar song written for ukulele
+            keeps its melody, but notes lower than the ukulele can play move up an octave, so the bass line sounds higher.
+          </li>
           <li>
             <b>Capo: Auto</b> picks the capo that gives the easiest shapes and shows which fret it chose. Pick a fret, or
             None, to write the tab for that capo instead. Frets in the tab count from the capo.

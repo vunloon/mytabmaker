@@ -1,3 +1,4 @@
+import { GUITAR, type Instrument } from './instruments';
 import { TICKS_PER_BAR } from './quantise';
 import type { TabBeat } from './types';
 
@@ -12,6 +13,9 @@ const DURATIONS: [number, string, boolean][] = [
   [2, '8', false],
   [1, '16', false],
 ];
+
+const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+const noteName = (pitch: number) => `${NOTE_NAMES[pitch % 12]}${Math.floor(pitch / 12) - 1}`;
 
 function longestFitting(ticks: number): [number, string, boolean] {
   return DURATIONS.find(([length]) => length <= ticks)!;
@@ -38,8 +42,8 @@ function noteToken(beat: TabBeat, value: string, dotted: boolean): string {
   return `${body}.${withEffects(value, dotted, beat.chordName)}`;
 }
 
-/** Builds an alphaTex document with one tab-only guitar track in 4/4, frets counted from the capo. */
-export function toAlphaTex(beats: TabBeat[], bpm: number, title: string, capo = 0): string {
+/** Builds an alphaTex document with one tab-only track in 4/4 for the instrument, frets counted from the capo. */
+export function toAlphaTex(beats: TabBeat[], bpm: number, title: string, capo = 0, instrument: Instrument = GUITAR): string {
   const lastTick = Math.max(0, ...beats.map((b) => b.startTick + b.durationTicks));
   const barCount = Math.max(1, Math.ceil(lastTick / TICKS_PER_BAR));
   const bars: string[] = [];
@@ -65,7 +69,8 @@ export function toAlphaTex(beats: TabBeat[], bpm: number, title: string, capo = 
   }
 
   const safeTitle = title.replace(/"/g, "'");
-  const header = [`\\title "${safeTitle}"`, `\\tempo ${Math.round(bpm)}`, '.', '\\track "Guitar"', '\\staff {tabs}'];
+  const header = [`\\title "${safeTitle}"`, `\\tempo ${Math.round(bpm)}`, '.', `\\track "${instrument.trackName}"`, '\\staff {tabs}'];
+  if (instrument !== GUITAR) header.push(`\\tuning ${instrument.tuning.map(noteName).join(' ')}`, `\\instrument ${instrument.midiProgram}`);
   if (capo > 0) header.push(`\\capo ${capo}`);
   return [...header, bars.join('\n')].join('\n');
 }

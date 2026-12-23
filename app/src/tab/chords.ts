@@ -1,3 +1,4 @@
+import { GUITAR, type Instrument } from './instruments';
 import { TICKS_PER_BEAT } from './quantise';
 import type { FrettedNote, TabEvent } from './types';
 
@@ -16,6 +17,8 @@ const MAJOR_SCALE = [0, 2, 4, 5, 7, 9, 11];
 const MAJOR_DEGREES_IN_KEY = [0, 5, 7];
 const MINOR_DEGREES_IN_KEY = [2, 4, 9];
 const NON_CHORD_TONE_PENALTY = 0.5;
+const MISSING_FIFTH_COST = 3;
+const MAX_CHORD_SPAN = 4;
 const BASS_ROOT_BONUS = 0.5;
 const IN_KEY_BONUS = 0.25;
 
@@ -37,14 +40,51 @@ const chordTones = (chord: Chord) => [chord.root, chord.root + (chord.minor ? 3 
 
 const ALL_CHORDS: Chord[] = Array.from({ length: 24 }, (_, i) => ({ root: i % 12, minor: i >= 12 }));
 
-/** Standard guitar fingering: an open chord where one exists, otherwise the barre shape lowest on the neck. */
-export function chordShape(chord: Chord): FrettedNote[] {
+/**
+ * Standard fingering for the instrument. Guitar: an open chord where one exists, otherwise the barre shape lowest on
+ * the neck. Other instruments: every string plays a chord note, with the lowest total of frets.
+ */
+export function chordShape(chord: Chord, instrument: Instrument = GUITAR): FrettedNote[] {
+  return instrument.id === 'guitar' ? guitarShape(chord) : searchedShape(chord, instrument);
+}
+
+function guitarShape(chord: Chord): FrettedNote[] {
   const open = OPEN_SHAPES[chordName(chord)];
   const eFret = (chord.root - E_SHAPE.rootPitchClass + 12) % 12;
   const aFret = (chord.root - A_SHAPE.rootPitchClass + 12) % 12;
   const [shape, fret] = eFret <= aFret ? [E_SHAPE, eFret] : [A_SHAPE, aFret];
   const fingering = open ?? (chord.minor ? shape.minor : shape.major).map((f) => (f === null ? null : f + fret));
   return fingering.flatMap((f, i) => (f === null ? [] : [{ string: 6 - i, fret: f }]));
+}
+
+const searchedShapes = new Map<string, FrettedNote[]>();
+
+function searchedShape(chord: Chord, instrument: Instrument): FrettedNote[] {
+  const key = `${instrument.id}:${chordName(chord)}`;
+  const cached = searchedShapes.get(key);
+  if (cached) return cached;
+  const [root, third, fifth] = chordTones(chord);
+  const fretsFor = (open: number) =>
+    Array.from({ length: instrument.maxFret + 1 }, (_, f) => f).filter((f) => chordTones(chord).includes((open + f) % 12));
+  let best: { frets: number[]; cost: number } | null = null;
+  const place = (frets: number[]) => {
+    if (frets.length === instrument.tuning.length) {
+      const classes = frets.map((f, i) => (instrument.tuning[i] + f) % 12);
+      if (!classes.includes(root) || !classes.includes(third)) return;
+      const cost = frets.reduce((a, b) => a + b, 0) + (classes.includes(fifth) ? 0 : MISSING_FIFTH_COST);
+      if (!best || cost < best.cost) best = { frets, cost };
+      return;
+    }
+    for (const fret of fretsFor(instrument.tuning[frets.length])) {
+      const fretted = [...frets, fret].filter((f) => f > 0);
+      if (fretted.length && Math.max(...fretted) - Math.min(...fretted) > MAX_CHORD_SPAN) continue;
+      place([...frets, fret]);
+    }
+  };
+  place([]);
+  const shape = (best as { frets: number[] } | null)?.frets.map((fret, i) => ({ string: i + 1, fret })) ?? [];
+  searchedShapes.set(key, shape);
+  return shape;
 }
 
 function bestMajorKey(weights: number[]): number {

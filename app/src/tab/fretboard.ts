@@ -1,9 +1,7 @@
+import { GUITAR, type Instrument } from './instruments';
 import type { FrettedNote } from './types';
 
-/** Open-string pitches in standard tuning, string 1 (high E) first. */
-const STANDARD_TUNING = [64, 59, 55, 50, 45, 40];
-export const MAX_FRET = 19;
-export const MAX_CAPO = 7;
+const OCTAVE = 12;
 const MAX_SPAN = 4;
 const FRET_HEIGHT_COST = 0.1;
 const SPAN_COST = 0.3;
@@ -12,17 +10,17 @@ const DROPPED_NOTE_COST = 5;
 type Option = { shape: FrettedNote[]; dropped: number };
 
 /** Lists every way to play the pitches on distinct strings within one hand span, frets counted from the capo. */
-function shapesFor(pitches: number[], capo: number): FrettedNote[][] {
+function shapesFor(pitches: number[], capo: number, instrument: Instrument): FrettedNote[][] {
   const shapes: FrettedNote[][] = [];
   const place = (index: number, current: FrettedNote[]) => {
     if (index === pitches.length) {
       shapes.push([...current]);
       return;
     }
-    STANDARD_TUNING.forEach((openPitch, i) => {
+    instrument.tuning.forEach((openPitch, i) => {
       const fret = pitches[index] - openPitch - capo;
       const string = i + 1;
-      if (fret < 0 || fret > MAX_FRET - capo || current.some((n) => n.string === string)) return;
+      if (fret < 0 || fret > instrument.maxFret - capo || current.some((n) => n.string === string)) return;
       const next = [...current, { string, fret }];
       if (span(next) <= MAX_SPAN) place(index + 1, next);
     });
@@ -52,23 +50,27 @@ function moveCost(from: FrettedNote[], to: FrettedNote[]): number {
   return a === null || b === null ? 0 : Math.abs(a - b);
 }
 
-/** Removes out-of-range pitches, then the highest pitches, until the chord is playable. */
-function playableOptions(pitches: number[], capo: number): Option[] {
-  const unique = [...new Set(pitches)];
-  const lowest = Math.min(...STANDARD_TUNING) + capo;
-  const highest = Math.max(...STANDARD_TUNING) + MAX_FRET;
+/**
+ * Removes out-of-range pitches, then the highest pitches, until the chord is playable. Instruments that fold low
+ * notes move them up by octaves into range instead of removing them.
+ */
+function playableOptions(pitches: number[], capo: number, instrument: Instrument): Option[] {
+  const lowest = Math.min(...instrument.tuning) + capo;
+  const highest = Math.max(...instrument.tuning) + instrument.maxFret;
+  const raise = (p: number) => (p < lowest ? p + Math.ceil((lowest - p) / OCTAVE) * OCTAVE : p);
+  const unique = [...new Set(instrument.foldLowNotes ? pitches.map(raise) : pitches)];
   const kept = unique.filter((p) => p >= lowest && p <= highest).sort((a, b) => a - b);
-  while (kept.length > STANDARD_TUNING.length) kept.pop();
+  while (kept.length > instrument.tuning.length) kept.pop();
   for (;;) {
-    const shapes = shapesFor(kept, capo);
+    const shapes = shapesFor(kept, capo, instrument);
     if (shapes.length > 0) return shapes.map((shape) => ({ shape, dropped: unique.length - kept.length }));
     kept.pop();
   }
 }
 
 /** Finds the cheapest sequence of shapes: low frets, small stretches, little hand movement. */
-function solve(chords: number[][], capo: number): { shapes: FrettedNote[][]; cost: number } {
-  const options = chords.map((c) => playableOptions(c, capo));
+function solve(chords: number[][], capo: number, instrument: Instrument): { shapes: FrettedNote[][]; cost: number } {
+  const options = chords.map((c) => playableOptions(c, capo, instrument));
   if (options.length === 0) return { shapes: [], cost: 0 };
 
   let costs = options[0].map(optionCost);
@@ -102,16 +104,16 @@ function solve(chords: number[][], capo: number): { shapes: FrettedNote[][]; cos
 }
 
 /** Picks a string and fret for every note, frets counted from the capo, minimising hand movement across the piece. */
-export function assignFrets(chords: number[][], capo = 0): FrettedNote[][] {
-  return solve(chords, capo).shapes;
+export function assignFrets(chords: number[][], capo = 0, instrument: Instrument = GUITAR): FrettedNote[][] {
+  return solve(chords, capo, instrument).shapes;
 }
 
 /** Suggests the capo position that makes the music easiest to play, preferring no capo on a tie. */
-export function suggestCapo(chords: number[][]): number {
+export function suggestCapo(chords: number[][], instrument: Instrument = GUITAR): number {
   let best = 0;
   let bestCost = Infinity;
-  for (let capo = 0; capo <= MAX_CAPO; capo++) {
-    const { cost } = solve(chords, capo);
+  for (let capo = 0; capo <= instrument.maxCapo; capo++) {
+    const { cost } = solve(chords, capo, instrument);
     if (cost < bestCost) {
       bestCost = cost;
       best = capo;

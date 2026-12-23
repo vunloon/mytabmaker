@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { chordShape, labelBeats } from './chords';
+import { UKULELE, UKULELE_LOW_G } from './instruments';
 
 const bySTring = (notes: { string: number; fret: number }[]) =>
   Object.fromEntries(notes.map((n) => [n.string, n.fret]));
@@ -82,5 +83,37 @@ describe('labelBeats', () => {
   it('names sharps and flats the way guitarists usually write them', () => {
     const events = [event(0, [42, 49, 54, 58]), event(4, [51, 55, 58]), event(8, [44, 51, 56, 60])];
     expect(labelBeats(events).map((l) => l?.name)).toEqual(['F#', 'Eb', 'Ab']);
+  });
+});
+
+describe('chordShape on ukulele', () => {
+  // Frets listed from string 4 (G) to string 1 (A), as ukulele chord charts write them
+  const chart = (shape: { string: number; fret: number }[]) => [4, 3, 2, 1].map((s) => bySTring(shape)[s]).join('');
+  const cases: [string, number, boolean, string][] = [
+    ['C', 0, false, '0003'],
+    ['G', 7, false, '0232'],
+    ['F', 5, false, '2010'],
+    ['Am', 9, true, '2000'],
+    ['D', 2, false, '2220'],
+    ['Dm', 2, true, '2210'],
+    ['A', 9, false, '2100'],
+    ['B♭', 10, false, '3211'],
+    ['Gm', 7, true, '0231'],
+  ];
+
+  for (const [name, root, minor, expected] of cases) {
+    it(`plays ${name} as ${expected}`, () => {
+      // Given the chord
+      // When its shape is looked up for a GCEA ukulele
+      // Then it is the standard chart shape, all four strings played
+      expect(chart(chordShape({ root, minor }, UKULELE))).toBe(expected);
+    });
+  }
+
+  it('uses the same C shape on a low G ukulele', () => {
+    // Given C major
+    // When its shape is looked up for a low G ukulele
+    // Then the low G string is still played open
+    expect(chart(chordShape({ root: 0, minor: false }, UKULELE_LOW_G))).toBe('0003');
   });
 });

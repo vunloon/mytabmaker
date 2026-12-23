@@ -1,6 +1,7 @@
 import { importer, model } from '@coderline/alphatab';
 import { describe, expect, it } from 'vitest';
 import { buildTab } from './buildTab';
+import { UKULELE, UKULELE_LOW_G } from './instruments';
 
 const steadyBeats = (bpm: number, firstBeat: number) => Array.from({ length: 40 }, (_, i) => firstBeat + (i * 60) / bpm);
 
@@ -85,5 +86,53 @@ describe('generated tab loads in alphaTab', () => {
     expect(written).toEqual(['0+3', '0', '0', '0', '2+3', '0', '2', '0']);
     const heard = beats.map((b) => b.notes.map((n) => n.realValue).sort((x, y) => x - y));
     expect(heard).toEqual(played);
+  });
+
+  it('writes a guitar part as ukulele tab, moving notes below the ukulele up an octave', () => {
+    // Given a guitar's low E2 bass under an E4, then a C4 E4 G4 C5 arpeggio, one note every 0.5 s
+    const played = [[40, 64], [60], [64], [67], [72]];
+    const notes = played.flatMap((pitches, i) =>
+      pitches.map((p) => ({ startSeconds: i * 0.5, durationSeconds: 0.5, pitchMidi: p, amplitude: 0.7 })),
+    );
+
+    // When the pipeline writes it for a GCEA ukulele and alphaTab parses the result
+    const score = importer.ScoreLoader.loadAlphaTex(buildTab(notes, steadyBeats(120, 0), 'Uke', false, 0, UKULELE).tex);
+
+    // Then the staff is a four-string GCEA ukulele with a nylon guitar sound,
+    // the E2 joins the E4 it doubles, and every other note plays at the pitch heard
+    const staff = score.tracks[0].staves[0];
+    expect(staff.tuning).toEqual(UKULELE.tuning);
+    expect(score.tracks[0].playbackInfo.program).toBe(UKULELE.midiProgram);
+    const heard = beatsOf(score)
+      .filter((b) => b.notes.length > 0)
+      .map((b) => b.notes.map((n) => n.realValue).sort((x, y) => x - y));
+    expect(heard).toEqual([[64], [60], [64], [67], [72]]);
+  });
+
+  it('plays G3 on the open low string of a low G ukulele', () => {
+    // Given a single G3
+    const notes = [{ startSeconds: 0, durationSeconds: 1, pitchMidi: 55, amplitude: 0.7 }];
+
+    // When the pipeline writes it for a low G ukulele
+    const score = importer.ScoreLoader.loadAlphaTex(buildTab(notes, steadyBeats(120, 0), 'Low G', false, 0, UKULELE_LOW_G).tex);
+
+    // Then it is the open fourth string, sounding G3
+    const [note] = beatsOf(score).flatMap((b) => b.notes);
+    expect(score.tracks[0].staves[0].tuning).toEqual(UKULELE_LOW_G.tuning);
+    expect([note.fret, note.realValue]).toEqual([0, 55]);
+  });
+
+  it('writes ukulele chord shapes in chord mode', () => {
+    // Given a strummed C major on guitar (C3 E3 G3 C4 E4)
+    const notes = [48, 52, 55, 60, 64].map((p, i) => ({ startSeconds: i * 0.02, durationSeconds: 1, pitchMidi: p, amplitude: 0.7 }));
+
+    // When the pipeline writes it in chord mode for a ukulele
+    const score = importer.ScoreLoader.loadAlphaTex(buildTab(notes, steadyBeats(120, 0), 'Strum', true, 0, UKULELE).tex);
+
+    // Then the strum is the C shape 0003, named C
+    const [beat] = beatsOf(score).filter((b) => b.notes.length > 0);
+    const chart = [...beat.notes].sort((x, y) => x.string - y.string).map((n) => n.fret).join('');
+    expect(chart).toBe('0003');
+    expect(score.tracks[0].staves[0].getChord(beat.chordId!)?.name).toBe('C');
   });
 });

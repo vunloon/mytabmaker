@@ -7,8 +7,8 @@ import { moveSlot, slotAtPoint, slotRect, snapSlot, type Rect } from './editor/l
 import { toAlphaTex } from './tab/alphatex';
 import { buildBeats, type CapoSetting } from './tab/buildTab';
 import { deleteNote, setFret, type Slot } from './tab/edit';
-import { MAX_CAPO, MAX_FRET } from './tab/fretboard';
 import { fromScore } from './tab/fromScore';
+import { INSTRUMENTS, instrumentById, type InstrumentId } from './tab/instruments';
 import { forgetTab, loadTab, saveTab, savedTabKey, type SavedTab } from './tab/savedTabs';
 import type { TabBeat } from './tab/types';
 
@@ -44,6 +44,8 @@ function analyse(pitchAudio: Float32Array, rhythmAudio: Float32Array, onProgress
 
 const noteCount = (beats: TabBeat[]) => beats.reduce((sum, b) => sum + b.notes.length, 0);
 
+const highestFret = (tab: SavedTab) => instrumentById(tab.instrument).maxFret - tab.capo;
+
 export default function App() {
   const tabElement = useRef<HTMLDivElement>(null);
   const api = useRef<AlphaTabApi | null>(null);
@@ -53,6 +55,7 @@ export default function App() {
   const [speed, setSpeed] = useState(1);
   const [chordMode, setChordMode] = useState(false);
   const [capoSetting, setCapoSetting] = useState<CapoSetting>('auto');
+  const [instrumentId, setInstrumentId] = useState<InstrumentId>('guitar');
   const [tab, setTab] = useState<SavedTab | null>(null);
   const [edited, setEdited] = useState(false);
   const [history, setHistory] = useState<TabBeat[][]>([]);
@@ -100,7 +103,7 @@ export default function App() {
 
   function show(next: SavedTab) {
     setTab(next);
-    api.current?.tex(toAlphaTex(next.beats, next.bpm, next.title, next.capo));
+    api.current?.tex(toAlphaTex(next.beats, next.bpm, next.title, next.capo, instrumentById(next.instrument)));
   }
 
   function restoreOr(fresh: SavedTab, text: string) {
@@ -109,14 +112,15 @@ export default function App() {
     setSelection(null);
     setEdited(!!saved);
     if (saved) setChordMode(saved.chordMode);
+    setInstrumentId((saved ?? fresh).instrument ?? 'guitar');
     show(saved ?? fresh);
     setStatus({ kind: 'ready', text: saved ? 'Showing your edited tab, saved in this browser.' : text });
   }
 
-  function fromAudio(asChords: boolean, capo: CapoSetting): SavedTab | null {
+  function fromAudio(asChords: boolean, capo: CapoSetting, id: InstrumentId = instrumentId): SavedTab | null {
     if (source.current?.kind !== 'audio') return null;
     const { result, title } = source.current;
-    return { title, chordMode: asChords, ...buildBeats(result.notes, result.beats, asChords, capo) };
+    return { title, chordMode: asChords, ...buildBeats(result.notes, result.beats, asChords, capo, instrumentById(id)) };
   }
 
   async function handleFile(file: File) {
@@ -154,6 +158,16 @@ export default function App() {
     setCapoSetting(capo);
     api.current?.stop();
     const next = fromAudio(chordMode, capo);
+    if (next) show(next);
+  }
+
+  function changeInstrument(id: InstrumentId) {
+    const { maxCapo } = instrumentById(id);
+    const capo = capoSetting !== 'auto' && capoSetting > maxCapo ? maxCapo : capoSetting;
+    setInstrumentId(id);
+    setCapoSetting(capo);
+    api.current?.stop();
+    const next = fromAudio(chordMode, capo, id);
     if (next) show(next);
   }
 
@@ -196,7 +210,7 @@ export default function App() {
 
   function typeFret(slot: Slot, fret: number) {
     const current = latest.current.tab;
-    if (!current || !Number.isInteger(fret) || fret < 0 || fret > MAX_FRET - current.capo) return;
+    if (!current || !Number.isInteger(fret) || fret < 0 || fret > highestFret(current)) return;
     applyEdit(setFret(current.beats, slot, fret));
   }
 
@@ -220,6 +234,7 @@ export default function App() {
   function clickTab(e: React.MouseEvent) {
     const surface = tabElement.current?.querySelector('.at-surface');
     if (!api.current || !surface || !latest.current.tab) return;
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     const box = surface.getBoundingClientRect();
     setSelection(slotAtPoint(api.current, e.clientX - box.left, e.clientY - box.top));
   }
@@ -248,7 +263,7 @@ export default function App() {
         const last = lastDigit.current;
         const sameSpot = last && last.tick === slot.tick && last.string === slot.string && Date.now() - last.at < FRET_TYPING_MS;
         const twoDigits = sameSpot ? last.fret * 10 + digit : -1;
-        const fret = twoDigits >= 10 && twoDigits <= MAX_FRET - current.capo ? twoDigits : digit;
+        const fret = twoDigits >= 10 && twoDigits <= highestFret(current) ? twoDigits : digit;
         lastDigit.current = { at: Date.now(), tick: slot.tick, string: slot.string, fret };
         typeFret(slot, fret);
       }
@@ -258,6 +273,8 @@ export default function App() {
   }, []);
 
   const canRebuild = source.current?.kind === 'audio' && !edited;
+  const canChooseInstrument = source.current?.kind !== 'tab' && !edited;
+  const instrument = instrumentById(tab?.instrument ?? instrumentId);
   const surfaceBox = tabElement.current?.querySelector('.at-surface')?.getBoundingClientRect();
   const areaBox = tabElement.current?.parentElement?.getBoundingClientRect();
   const offset = surfaceBox && areaBox ? { x: surfaceBox.left - areaBox.left, y: surfaceBox.top - areaBox.top } : { x: 0, y: 0 };
@@ -267,7 +284,7 @@ export default function App() {
       <header className="page-header">
         <div>
           <h1>Guitar Tab Maker</h1>
-          <p>Upload a recording of solo acoustic guitar and get a tab you can play along with.</p>
+          <p>Upload a recording of solo guitar or ukulele and get a guitar or ukulele tab you can play along with.</p>
         </div>
         <button className="help-button" onClick={() => setHelpOpen(true)}>
           Help
@@ -295,11 +312,21 @@ export default function App() {
           Speed {Math.round(speed * 100)}%
           <input type="range" min={0.25} max={1.5} step={0.05} value={speed} onChange={(e) => changeSpeed(Number(e.target.value))} />
         </label>
+        <label className="instrument" title={edited ? 'Discard your edits to change this' : undefined}>
+          Instrument
+          <select disabled={!canChooseInstrument} value={instrument.id} onChange={(e) => changeInstrument(e.target.value as InstrumentId)}>
+            {INSTRUMENTS.map((i) => (
+              <option key={i.id} value={i.id}>
+                {i.name}
+              </option>
+            ))}
+          </select>
+        </label>
         <label className="capo" title={edited ? 'Discard your edits to change this' : undefined}>
           Capo
           <select disabled={!canRebuild} value={String(capoSetting)} onChange={(e) => changeCapo(e.target.value)}>
             <option value="auto">Auto{capoSetting === 'auto' && tab ? ` (fret ${tab.capo})` : ''}</option>
-            {Array.from({ length: MAX_CAPO + 1 }, (_, fret) => (
+            {Array.from({ length: instrument.maxCapo + 1 }, (_, fret) => (
               <option key={fret} value={fret}>
                 {fret === 0 ? 'None' : `Fret ${fret}`}
               </option>
@@ -329,7 +356,7 @@ export default function App() {
             >
               <label>
                 Fret
-                <input type="number" min={0} max={MAX_FRET - (tab?.capo ?? 0)} value={fretInput} onChange={(e) => setFretInput(e.target.value)} />
+                <input type="number" min={0} max={tab ? highestFret(tab) : instrument.maxFret} value={fretInput} onChange={(e) => setFretInput(e.target.value)} />
               </label>
               <button type="submit">Set</button>
               <button type="button" onClick={() => removeNote(selection)}>

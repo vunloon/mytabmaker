@@ -2,11 +2,12 @@ import type { AlphaTabApi, model } from '@coderline/alphatab';
 import type { Slot } from '../tab/edit';
 
 const MIDI_TICKS_PER_SIXTEENTH = 240;
-const STRINGS = 6;
 
 type Lookup = NonNullable<AlphaTabApi['boundsLookup']>;
 type System = Lookup['staffSystems'][number];
 export type Rect = { x: number; y: number; w: number; h: number };
+
+const stringCount = (score: model.Score) => score.tracks[0].staves[0].tuning.length;
 
 /** Every drawn beat and rest of the first track, in order. */
 export const drawnBeats = (score: model.Score) => score.tracks[0].staves[0].bars.flatMap((bar) => bar.voices[0].beats);
@@ -23,13 +24,13 @@ const slotOf = (beat: model.Beat, string: number): Slot => ({
 const beatAt = (score: model.Score, tick: number) => drawnBeats(score).findLast((b) => tickOf(b) <= tick) ?? null;
 
 /** Where a staff system's string lines sit, fitted from the fret numbers drawn on it (string 1 = high E). */
-function stringLines(lookup: Lookup, system: System) {
+function stringLines(lookup: Lookup, system: System, strings: number) {
   const points = (s: System) =>
     s.bars.flatMap((master) =>
       master.bars.flatMap((bar) =>
         bar.beats.flatMap((beat) =>
           (beat.notes ?? []).map((n) => ({
-            string: STRINGS + 1 - n.note.string,
+            string: strings + 1 - n.note.string,
             y: n.noteHeadBounds.y + n.noteHeadBounds.h / 2 - s.realBounds.y,
           })),
         ),
@@ -52,8 +53,8 @@ function placeOf(api: AlphaTabApi, beat: model.Beat) {
   const lookup = api.boundsLookup;
   const bounds = lookup?.findBeat(beat);
   const system = bounds?.barBounds.masterBarBounds.staffSystemBounds;
-  if (!lookup || !bounds || !system) return null;
-  return { bounds, lines: stringLines(lookup, system) };
+  if (!lookup || !bounds || !system || !api.score) return null;
+  return { bounds, lines: stringLines(lookup, system, stringCount(api.score)) };
 }
 
 /** The slot under a point on the rendered tab, or null if the point is not on a string. */
@@ -62,7 +63,7 @@ export function slotAtPoint(api: AlphaTabApi, x: number, y: number): Slot | null
   const place = beat && placeOf(api, beat);
   if (!beat || !place) return null;
   const string = Math.round(place.lines.stringAt(y));
-  return string >= 1 && string <= STRINGS ? slotOf(beat, string) : null;
+  return string >= 1 && string <= stringCount(api.score!) ? slotOf(beat, string) : null;
 }
 
 /** The box to draw around a slot on the rendered tab. */
@@ -78,7 +79,7 @@ export function slotRect(api: AlphaTabApi, slot: Slot): Rect | null {
 /** The slot one beat to the left or right, or one string up or down, staying inside the tab. */
 export function moveSlot(score: model.Score, slot: Slot, key: 'ArrowLeft' | 'ArrowRight' | 'ArrowUp' | 'ArrowDown'): Slot {
   if (key === 'ArrowUp') return { ...slot, string: Math.max(1, slot.string - 1) };
-  if (key === 'ArrowDown') return { ...slot, string: Math.min(STRINGS, slot.string + 1) };
+  if (key === 'ArrowDown') return { ...slot, string: Math.min(stringCount(score), slot.string + 1) };
   const beats = drawnBeats(score);
   const current = beatAt(score, slot.tick);
   const index = current ? beats.indexOf(current) : 0;

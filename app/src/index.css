@@ -72,7 +72,8 @@ button:disabled {
 }
 
 .mode,
-.capo {
+.capo,
+.instrument {
   display: flex;
   align-items: center;
   gap: 6px;

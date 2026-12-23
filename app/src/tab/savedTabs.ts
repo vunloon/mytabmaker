@@ -1,3 +1,4 @@
+import type { InstrumentId } from './instruments';
 import type { TabBeat } from './types';
 
 export interface SavedTab {
@@ -5,6 +6,8 @@ export interface SavedTab {
   bpm: number;
   capo: number;
   chordMode: boolean;
+  /** Missing in tabs saved before ukulele support, which were all guitar. */
+  instrument?: InstrumentId;
   beats: TabBeat[];
 }
 
