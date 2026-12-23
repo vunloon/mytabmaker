@@ -21,6 +21,8 @@ export interface TabBeat {
   startTick: number;
   durationTicks: number;
   notes: FrettedNote[];
+  /** Shown above the beat when the chord changes. */
+  chordName?: string;
 }
 
 /** A detected note with its loudness from 0 to 1. */

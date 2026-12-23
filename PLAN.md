@@ -28,9 +28,9 @@ Upload a song (or record from the mic), get back playable guitar tab, with playb
 - Phase 2: Python + Demucs on Replicate or Modal.
 
 ## Build phases
-- **Phase 1 (MVP)**: upload a clean solo acoustic recording → tab shown in the browser with playback.
-- **Phase 2**: full songs via Demucs separation; chord names; tempo slider and looping.
-- **Phase 3**: mic recording, alternate tunings (Drop D, capo), simplify mode (chords only), electric guitar, exports.
+- **Phase 1 (MVP)**: upload a clean solo acoustic recording → tab shown in the browser with playback. Done, plus chord mode brought forward (strums drawn as standard chord shapes with chord names; tempo above 120 BPM halved), because strummed recordings lose strings in note detection.
+- **Phase 2**: full songs via Demucs separation; looping a section.
+- **Phase 3**: mic recording, alternate tunings (Drop D, capo), electric guitar, exports.
 
 ## Testing
 - Known acoustic songs/riffs with an existing correct tab as reference; measure how many notes match.

@@ -62,6 +62,27 @@ describe('toAlphaTex', () => {
     expect(body).toBe('0.1.1 |\nr.1 |\n3.1.1 |');
   });
 
+  it('writes the chord name above a beat, alongside a dot', () => {
+    // Given a dotted-quarter F chord that carries its name
+    const beats = [
+      {
+        startTick: 0,
+        durationTicks: 6,
+        notes: [
+          { string: 6, fret: 1 },
+          { string: 5, fret: 3 },
+        ],
+        chordName: 'F',
+      },
+    ];
+
+    // When converted
+    const body = bodyOf(toAlphaTex(beats, 120, 't'));
+
+    // Then the dot and the chord name share one effect block
+    expect(body.startsWith('(1.6 3.5).4{d ch "F"} ')).toBe(true);
+  });
+
   it('writes beats with no notes as rests', () => {
     const beats = [{ startTick: 0, durationTicks: 16, notes: [] }];
     expect(bodyOf(toAlphaTex(beats, 120, 't'))).toBe('r.1 |');

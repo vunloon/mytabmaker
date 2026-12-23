@@ -70,3 +70,9 @@ button:disabled {
   border-radius: 6px;
   min-height: 200px;
 }
+
+.mode {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}

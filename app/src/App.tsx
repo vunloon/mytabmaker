@@ -3,6 +3,9 @@ import { useEffect, useRef, useState } from 'react';
 import type { AnalysisMessage } from './audio/analysis.worker';
 import { decodeAudio } from './audio/decode';
 import { buildTab } from './tab/buildTab';
+import { foldTempo } from './tab/tempo';
+
+type Analysis = { result: Extract<AnalysisMessage, { type: 'done' }>; title: string };
 
 type Status =
   | { kind: 'idle' }
@@ -38,6 +41,8 @@ export default function App() {
   const [playing, setPlaying] = useState(false);
   const [playerReady, setPlayerReady] = useState(false);
   const [speed, setSpeed] = useState(1);
+  const [chordMode, setChordMode] = useState(true);
+  const analysis = useRef<Analysis | null>(null);
 
   useEffect(() => {
     const instance = new AlphaTabApi(tabElement.current!, {
@@ -57,12 +62,24 @@ export default function App() {
       api.current?.stop();
       const { pitchAudio, rhythmAudio } = await decodeAudio(file);
       const result = await analyse(pitchAudio, rhythmAudio, (text) => setStatus({ kind: 'working', text }));
-      const title = file.name.replace(/\.[^.]+$/, '');
-      api.current?.tex(buildTab(result.notes, result.bpm, result.firstBeatSeconds, title));
-      setStatus({ kind: 'ready', bpm: Math.round(result.bpm), noteCount: result.notes.length });
+      analysis.current = { result, title: file.name.replace(/\.[^.]+$/, '') };
+      showTab(chordMode);
+      setStatus({ kind: 'ready', bpm: Math.round(foldTempo(result.bpm)), noteCount: result.notes.length });
     } catch (e) {
       setStatus({ kind: 'error', text: e instanceof Error ? e.message : String(e) });
     }
+  }
+
+  function showTab(asChords: boolean) {
+    if (!analysis.current) return;
+    const { result, title } = analysis.current;
+    api.current?.tex(buildTab(result.notes, result.bpm, result.firstBeatSeconds, title, asChords));
+  }
+
+  function changeChordMode(asChords: boolean) {
+    setChordMode(asChords);
+    api.current?.stop();
+    showTab(asChords);
   }
 
   function changeSpeed(value: number) {
@@ -96,6 +113,10 @@ export default function App() {
         <label className="speed">
           Speed {Math.round(speed * 100)}%
           <input type="range" min={0.25} max={1.5} step={0.05} value={speed} onChange={(e) => changeSpeed(Number(e.target.value))} />
+        </label>
+        <label className="mode">
+          <input type="checkbox" checked={chordMode} onChange={(e) => changeChordMode(e.target.checked)} />
+          Chord mode (strums as chord shapes)
         </label>
       </section>
 
