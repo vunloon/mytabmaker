@@ -41,7 +41,7 @@ export default function App() {
   const [playing, setPlaying] = useState(false);
   const [playerReady, setPlayerReady] = useState(false);
   const [speed, setSpeed] = useState(1);
-  const [chordMode, setChordMode] = useState(true);
+  const [chordMode, setChordMode] = useState(false);
   const analysis = useRef<Analysis | null>(null);
 
   useEffect(() => {
@@ -116,7 +116,7 @@ export default function App() {
         </label>
         <label className="mode">
           <input type="checkbox" checked={chordMode} onChange={(e) => changeChordMode(e.target.checked)} />
-          Chord mode (strums as chord shapes)
+          Strummed song: show chord shapes
         </label>
       </section>
 
