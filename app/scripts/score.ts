@@ -9,7 +9,6 @@ import { buildBeats } from '../src/tab/buildTab.ts';
 import type { HeardNote } from '../src/tab/types.ts';
 
 const OPEN_STRINGS = [64, 59, 55, 50, 45, 40];
-const SEARCH_BARS = 10;
 
 type Note = { string: number; fret: number; pitch: number };
 type Event = { tick: number; notes: Note[] };
@@ -31,7 +30,7 @@ const { bpm, capo: appCapo, beats } = buildBeats(analysis.notes, analysis.beats,
 const played = beats.filter((b) => b.notes.length > 0);
 const firstTick = played[0].startTick;
 const app: Event[] = played
-  .filter((b) => b.startTick < firstTick + SEARCH_BARS * 16)
+  .filter((b) => b.startTick < firstTick + (reference.bars.length + 4) * 16)
   .map((b) => ({ tick: b.startTick, notes: b.notes.map((n) => ({ ...n, pitch: sounding(n.string, n.fret, appCapo) })) }));
 
 const overlap = (a: Event, b: Event) => a.notes.filter((n) => b.notes.some((m) => m.pitch === n.pitch)).length;
