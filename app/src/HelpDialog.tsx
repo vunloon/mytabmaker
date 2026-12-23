@@ -33,6 +33,10 @@ export function HelpDialog({ open, onClose }: { open: boolean; onClose: () => vo
           <li>Wait while it listens for notes and finds the beat. A 2–3 minute song takes about 20 seconds on a recent computer.</li>
           <li>The tab appears below. Everything runs in your browser; the recording is not uploaded anywhere.</li>
         </ol>
+        <p className="help-note">
+          <b>Works best for solo guitar.</b> Singing, bass, piano or other instruments in the recording get mixed into the
+          tab as extra notes, and heavy distortion adds false ones.
+        </p>
 
         <h3>2. Play along</h3>
         <ul>

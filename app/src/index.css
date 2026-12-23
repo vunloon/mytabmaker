@@ -210,3 +210,11 @@ button:disabled {
   font-family: inherit;
   font-size: 0.9em;
 }
+
+.help-note {
+  margin: 8px 0 0;
+  padding: 8px 12px;
+  border-left: 4px solid #e8590c;
+  background: #fff4e6;
+  border-radius: 4px;
+}
