@@ -2,6 +2,7 @@ import { AlphaTabApi, exporter, importer, ScrollMode, synth } from '@coderline/a
 import { useEffect, useRef, useState } from 'react';
 import type { AnalysisMessage } from './audio/analysis.worker';
 import { decodeAudio } from './audio/decode';
+import { HelpDialog } from './HelpDialog';
 import { moveSlot, slotAtPoint, slotRect, snapSlot, type Rect } from './editor/layout';
 import { toAlphaTex } from './tab/alphatex';
 import { buildBeats, type CapoSetting } from './tab/buildTab';
@@ -18,6 +19,7 @@ type Status = { kind: 'idle' } | { kind: 'working'; text: string } | { kind: 're
 
 const TAB_FILE = /\.(gp|gpx|gp3|gp4|gp5)$/i;
 const FRET_TYPING_MS = 700;
+const STICKY_BAR_ROOM = -70;
 
 function analyse(pitchAudio: Float32Array, rhythmAudio: Float32Array, onProgress: (text: string) => void) {
   return new Promise<AnalysisResult>((resolve, reject) => {
@@ -57,6 +59,7 @@ export default function App() {
   const [selection, setSelection] = useState<Slot | null>(null);
   const [cursor, setCursor] = useState<Rect | null>(null);
   const [fretInput, setFretInput] = useState('');
+  const [helpOpen, setHelpOpen] = useState(false);
   const source = useRef<Source | null>(null);
   const storageKey = useRef<string | null>(null);
   const keepScroll = useRef<number | null>(null);
@@ -68,7 +71,7 @@ export default function App() {
     const instance = new AlphaTabApi(tabElement.current!, {
       core: { fontDirectory: '/font/', includeNoteBounds: true },
       display: { staveProfile: 'Tab' },
-      player: { enablePlayer: true, enableCursor: true, soundFont: '/soundfont/sonivox.sf2', scrollMode: ScrollMode.Off },
+      player: { enablePlayer: true, enableCursor: true, soundFont: '/soundfont/sonivox.sf2', scrollMode: ScrollMode.Off, scrollOffsetY: STICKY_BAR_ROOM },
     });
     instance.playerReady.on(() => setPlayerReady(true));
     instance.playerStateChanged.on((e) => {
@@ -224,6 +227,7 @@ export default function App() {
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
+      if (document.querySelector('dialog[open]')) return;
       const { selection: slot, tab: current } = latest.current;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
         e.preventDefault();
@@ -260,10 +264,16 @@ export default function App() {
 
   return (
     <main>
-      <header>
-        <h1>Guitar Tab Maker</h1>
-        <p>Upload a recording of solo acoustic guitar and get a tab you can play along with.</p>
+      <header className="page-header">
+        <div>
+          <h1>Guitar Tab Maker</h1>
+          <p>Upload a recording of solo acoustic guitar and get a tab you can play along with.</p>
+        </div>
+        <button className="help-button" onClick={() => setHelpOpen(true)}>
+          Help
+        </button>
       </header>
+      <HelpDialog open={helpOpen} onClose={() => setHelpOpen(false)} />
 
       <section className="controls">
         <label className="upload">
