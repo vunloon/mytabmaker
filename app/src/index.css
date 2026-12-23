@@ -1,0 +1,72 @@
+:root {
+  font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
+  color: #1d1b20;
+  background: #fafaf7;
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+h1 {
+  margin: 0 0 4px;
+}
+
+header p {
+  margin: 0 0 20px;
+  color: #5c5862;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.upload,
+button {
+  padding: 8px 16px;
+  border: 1px solid #b9b4bf;
+  border-radius: 6px;
+  background: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.upload input {
+  display: none;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.speed {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.status {
+  min-height: 1.5em;
+  color: #5c5862;
+}
+
+.status.error {
+  color: #b3261e;
+}
+
+.tab {
+  background: #fff;
+  border: 1px solid #e5e4e7;
+  border-radius: 6px;
+  min-height: 200px;
+}

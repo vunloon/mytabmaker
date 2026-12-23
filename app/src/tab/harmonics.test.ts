@@ -1,0 +1,49 @@
+import { describe, expect, it } from 'vitest';
+import { removeOvertones } from './harmonics';
+
+const note = (startSeconds: number, pitchMidi: number, amplitude: number) => ({
+  startSeconds,
+  durationSeconds: 0.5,
+  pitchMidi,
+  amplitude,
+});
+
+describe('removeOvertones', () => {
+  it('removes a quiet note an octave above a loud note that starts with it', () => {
+    // Given a loud A4 and a quiet A5 detected at the same moment
+    const notes = [note(2.29, 81, 0.36), note(2.29, 69, 0.86)];
+
+    // When overtones are removed
+    const result = removeOvertones(notes);
+
+    // Then only the A4 remains
+    expect(result.map((n) => n.pitchMidi)).toEqual([69]);
+  });
+
+  it('removes a quiet octave-and-a-fifth overtone', () => {
+    // Given a loud A3 and a quiet E5 (19 semitones up) together
+    const notes = [note(1.0, 57, 0.8), note(1.01, 76, 0.3)];
+
+    // When overtones are removed
+    // Then only the A3 remains
+    expect(removeOvertones(notes).map((n) => n.pitchMidi)).toEqual([57]);
+  });
+
+  it('keeps octaves inside a strummed chord when both are played firmly', () => {
+    // Given A2 and A3 strummed together at similar loudness
+    const notes = [note(5.3, 45, 0.76), note(5.33, 57, 0.46)];
+
+    // When overtones are removed
+    // Then both notes stay
+    expect(removeOvertones(notes)).toHaveLength(2);
+  });
+
+  it('keeps a quiet octave note that starts at a different time', () => {
+    // Given a quiet A5 played half a second after a loud A4
+    const notes = [note(1.0, 69, 0.9), note(1.5, 81, 0.3)];
+
+    // When overtones are removed
+    // Then both notes stay
+    expect(removeOvertones(notes)).toHaveLength(2);
+  });
+});

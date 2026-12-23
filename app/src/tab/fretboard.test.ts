@@ -1,0 +1,81 @@
+import { describe, expect, it } from 'vitest';
+import { assignFrets, MAX_FRET } from './fretboard';
+
+const sortByString = (notes: { string: number; fret: number }[]) =>
+  [...notes].sort((a, b) => a.string - b.string);
+
+describe('assignFrets', () => {
+  it('plays the open low E on the sixth string', () => {
+    // Given a single low E (MIDI 40)
+    const chords = [[40]];
+
+    // When frets are assigned
+    const result = assignFrets(chords);
+
+    // Then it is the open sixth string
+    expect(result).toEqual([[{ string: 6, fret: 0 }]]);
+  });
+
+  it('plays A minor as the open chord shape', () => {
+    // Given the notes of an open A minor chord (A2 E3 A3 C4 E4)
+    const chords = [[45, 52, 57, 60, 64]];
+
+    // When frets are assigned
+    const [shape] = assignFrets(chords);
+
+    // Then it is the familiar x02210 shape
+    expect(sortByString(shape)).toEqual([
+      { string: 1, fret: 0 },
+      { string: 2, fret: 1 },
+      { string: 3, fret: 2 },
+      { string: 4, fret: 2 },
+      { string: 5, fret: 0 },
+    ]);
+  });
+
+  it('keeps the hand in position rather than jumping to the lowest fret', () => {
+    // Given B4 (best at fret 7 on string 1) followed by D4
+    const chords = [[71], [62]];
+
+    // When frets are assigned
+    const result = assignFrets(chords);
+
+    // Then D4 stays at fret 7 on string 3 instead of jumping to fret 3 on string 2
+    expect(result).toEqual([[{ string: 1, fret: 7 }], [{ string: 3, fret: 7 }]]);
+  });
+
+  it('drops notes the guitar cannot play', () => {
+    // Given a pitch below the low E and one above the highest fret
+    const chords = [[30, 40, 64 + MAX_FRET + 5]];
+
+    // When frets are assigned
+    const result = assignFrets(chords);
+
+    // Then only the playable low E remains
+    expect(result).toEqual([[{ string: 6, fret: 0 }]]);
+  });
+
+  it('trims chords with more notes than strings into a playable shape', () => {
+    // Given eight pitches at once
+    const chords = [[40, 45, 50, 55, 59, 64, 67, 71]];
+
+    // When frets are assigned
+    const [shape] = assignFrets(chords);
+
+    // Then the shape uses at most six different strings and a hand span of four frets
+    expect(shape.length).toBeGreaterThan(0);
+    expect(shape.length).toBeLessThanOrEqual(6);
+    expect(new Set(shape.map((n) => n.string)).size).toBe(shape.length);
+    const fretted = shape.map((n) => n.fret).filter((f) => f > 0);
+    if (fretted.length > 0) {
+      expect(Math.max(...fretted) - Math.min(...fretted)).toBeLessThanOrEqual(4);
+    }
+  });
+
+  it('returns an empty shape for an empty chord', () => {
+    // Given an event with no pitches
+    // When frets are assigned
+    // Then the shape is empty
+    expect(assignFrets([[]])).toEqual([[]]);
+  });
+});

@@ -1,0 +1,85 @@
+import { describe, expect, it } from 'vitest';
+import { quantise } from './quantise';
+
+const note = (startSeconds: number, durationSeconds: number, pitchMidi: number) => ({
+  startSeconds,
+  durationSeconds,
+  pitchMidi,
+});
+
+describe('quantise', () => {
+  // At 120 BPM a beat is 0.5 s and a sixteenth-note tick is 0.125 s.
+
+  it('snaps slightly early and late notes to the nearest sixteenth', () => {
+    // Given two quarter notes played a little off the beat
+    const notes = [note(0.01, 0.5, 60), note(0.49, 0.5, 62)];
+
+    // When quantised at 120 BPM with the first beat at 0 s
+    const events = quantise(notes, 120, 0);
+
+    // Then they land on ticks 0 and 4, each a quarter note long
+    expect(events).toEqual([
+      { startTick: 0, durationTicks: 4, pitches: [60] },
+      { startTick: 4, durationTicks: 4, pitches: [62] },
+    ]);
+  });
+
+  it('merges notes that start together into one chord', () => {
+    // Given three notes strummed within a few milliseconds
+    const notes = [note(0.0, 1.0, 52), note(0.02, 1.0, 45), note(0.03, 1.0, 57)];
+
+    // When quantised
+    const events = quantise(notes, 120, 0);
+
+    // Then they form a single half-note chord, lowest pitch first
+    expect(events).toEqual([{ startTick: 0, durationTicks: 8, pitches: [45, 52, 57] }]);
+  });
+
+  it('cuts a ringing note short when the next note starts', () => {
+    // Given a long note followed by another note one beat later
+    const notes = [note(0, 2.0, 60), note(0.5, 0.5, 62)];
+
+    // When quantised
+    const events = quantise(notes, 120, 0);
+
+    // Then the first note lasts only until the second starts
+    expect(events[0]).toEqual({ startTick: 0, durationTicks: 4, pitches: [60] });
+  });
+
+  it('does not let a note run past the end of its bar', () => {
+    // Given a note starting on beat 4 that rings for two beats
+    const notes = [note(1.5, 1.0, 60)];
+
+    // When quantised
+    const events = quantise(notes, 120, 0);
+
+    // Then it stops at the bar line
+    expect(events).toEqual([{ startTick: 12, durationTicks: 4, pitches: [60] }]);
+  });
+
+  it('aligns the grid to the first beat and keeps notes played before it', () => {
+    // Given a pickup note one beat before the first detected beat at 1.0 s
+    const notes = [note(0.5, 0.5, 55), note(1.0, 0.5, 60)];
+
+    // When quantised
+    const events = quantise(notes, 120, 1.0);
+
+    // Then the pickup is at tick 0 and the first beat at tick 4
+    expect(events.map((e) => e.startTick)).toEqual([0, 4]);
+  });
+
+  it('does not add a pickup beat for a note detected a hair before the first beat', () => {
+    // Given the first note detected one millisecond before the first beat
+    const notes = [note(0.499, 0.5, 57), note(1.0, 0.5, 60)];
+
+    // When quantised with the first beat at 0.5 s
+    const events = quantise(notes, 120, 0.5);
+
+    // Then the first note sits on tick 0, not a beat later
+    expect(events.map((e) => e.startTick)).toEqual([0, 4]);
+  });
+
+  it('returns nothing when no notes were detected', () => {
+    expect(quantise([], 120, 0)).toEqual([]);
+  });
+});
